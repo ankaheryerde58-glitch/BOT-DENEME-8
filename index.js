@@ -2,103 +2,53 @@
 'use strict';
 
 const express = require('express');
+const fs = require('node:fs');
+const path = require('node:path');
 const { Telegraf, Markup } = require('telegraf');
 
 const SITE_URL = 'https://ankasms.site/';
-const CHANNEL_URL = 'https://t.me/+yvZISxFzfp5hY2Zk';
 const ADMIN_URL = 'https://t.me/SONPATRONN';
-const CHANNEL_USERNAME = '@SANALNUMARASATISI';
+const PHOTO_PATH = path.join(__dirname, 'assets', 'anka-vip.png');
 
 const texts = {
-  welcome: '🖤 <b>ANKA SMS</b>\n✨ Sanal numara alışverişinin güvenilir adresi\n\nDevam etmek için Telegram kanalımıza katılın ve üyeliğinizi doğrulayın.',
-  join: '🔒 <b>Kanal üyeliği gerekli</b>\n\nAna menüyü açabilmek için önce @SANALNUMARASATISI kanalımıza katılın. Katıldıktan sonra aşağıdaki kontrol düğmesine dokunun.',
-  notMember: '⚠️ Kanal üyeliğiniz doğrulanamadı. Kanala katıldıktan sonra tekrar deneyin.',
-  checkError: '❌ Üyelik şu anda kontrol edilemiyor. Lütfen biraz sonra tekrar deneyin.',
+  welcome: '🖤 <b>ANKA SMS</b>\n✨ Sanal numara alışverişinin VIP adresi\n\nSatın almak için aşağıdaki butona dokunun.',
   menu: '🖤 <b>ANKA SMS | VIP MENÜ</b>\n━━━━━━━━━━━━━━\n✨ Size nasıl yardımcı olabiliriz?',
-  help: 'ℹ️ <b>Yardım</b>\n\n• Sanal numara satın almak için satış sitemizi ziyaret edin.\n• Destek için yöneticiye yazın.\n• Menüye dönmek için /menu komutunu kullanın.\n• Telegram kimliğinizi görmek için /id komutunu kullanın.',
+  help: 'ℹ️ <b>Yardım</b>\n\n• Sanal numara satın almak için satış sitemizi ziyaret edin.\n• Destek için yöneticiye yazın.\n• Menü için /menu, kullanıcı kimliğiniz için /id yazın.',
 };
-
-function membershipKeyboard() {
-  return Markup.inlineKeyboard([
-    [Markup.button.url('📢 KANALA KATIL', CHANNEL_URL)],
-    [Markup.button.callback('✅ ÜYELİĞİMİ KONTROL ET', 'check_membership')],
-  ]);
-}
 
 function mainMenuKeyboard() {
   return Markup.inlineKeyboard([
     [Markup.button.url('🛒 SANAL NUMARA SATIN AL', SITE_URL)],
     [Markup.button.url('🌐 SATIŞ SİTEMİZ', SITE_URL)],
     [Markup.button.url('👨‍💻 YÖNETİCİYE ULAŞ', ADMIN_URL)],
-    [Markup.button.url('📢 TELEGRAM KANALIMIZ', CHANNEL_URL)],
-    [Markup.button.callback('↩️ Geri dön', 'show_membership')],
   ]);
 }
 
-function isMemberStatus(member) {
-  if (!member) return false;
-  if (['creator', 'administrator', 'member'].includes(member.status)) return true;
-  return member.status === 'restricted' && member.is_member === true;
+async function sendVipMessage(ctx, caption, keyboard) {
+  const options = { parse_mode: 'HTML', ...keyboard };
+  if (fs.existsSync(PHOTO_PATH)) {
+    return ctx.replyWithPhoto({ source: fs.createReadStream(PHOTO_PATH) }, { caption, ...options });
+  }
+  // Görsel henüz eklenmemişse bot çalışmaya devam eder ve yalnızca tek mesaj yollar.
+  return ctx.reply(caption, options);
 }
 
 function createBot(token, options = {}) {
   const bot = new Telegraf(token);
-  const channelId = options.channelId || CHANNEL_USERNAME;
   const adminUsername = (options.adminUsername || 'SONPATRONN').replace(/^@/, '').toLowerCase();
   const stats = { starts: 0, uniqueUsers: new Set() };
-
-  async function hasMembership(userId) {
-    // Fail closed: API errors must never grant access.
-    try {
-      return isMemberStatus(await bot.telegram.getChatMember(channelId, userId));
-    } catch (error) {
-      console.error('Kanal üyeliği kontrol hatası:', error.message);
-      return null;
-    }
-  }
-
-  async function showMembership(ctx, isWelcome = false) {
-    await ctx.reply(isWelcome ? texts.welcome : texts.join, {
-      parse_mode: 'HTML', ...membershipKeyboard(),
-    });
-  }
-
-  async function showMenu(ctx) {
-    await ctx.reply(texts.menu, { parse_mode: 'HTML', ...mainMenuKeyboard() });
-  }
-
-  async function requireMembership(ctx) {
-    const result = await hasMembership(ctx.from.id);
-    if (result === true) return true;
-    if (result === null) {
-      await ctx.reply(texts.checkError, membershipKeyboard());
-    } else {
-      await ctx.reply(texts.notMember, membershipKeyboard());
-    }
-    return false;
-  }
 
   bot.start(async (ctx) => {
     stats.starts += 1;
     stats.uniqueUsers.add(ctx.from.id);
-    const member = await hasMembership(ctx.from.id);
-    if (member === true) return showMenu(ctx);
-    await showMembership(ctx, true);
-    if (member === null) await ctx.reply(texts.checkError, membershipKeyboard());
+    await sendVipMessage(ctx, texts.welcome, mainMenuKeyboard());
   });
 
-  bot.command('menu', async (ctx) => {
-    if (await requireMembership(ctx)) await showMenu(ctx);
-  });
-
-  bot.command('help', async (ctx) => {
-    const keyboard = Markup.inlineKeyboard([
-      [Markup.button.callback('🏠 ANA MENÜ', 'show_menu')],
-      [Markup.button.callback('↩️ Geri dön', 'show_membership')],
-    ]);
-    await ctx.reply(texts.help, { parse_mode: 'HTML', ...keyboard });
-  });
-
+  bot.command('menu', (ctx) => sendVipMessage(ctx, texts.menu, mainMenuKeyboard()));
+  bot.command('help', (ctx) => ctx.reply(texts.help, {
+    parse_mode: 'HTML',
+    ...Markup.inlineKeyboard([[Markup.button.callback('🏠 ANA MENÜ', 'show_menu')]]),
+  }));
   bot.command('id', (ctx) => ctx.reply(`🆔 Telegram kullanıcı ID'niz: <code>${ctx.from.id}</code>`, { parse_mode: 'HTML' }));
 
   bot.command('stats', async (ctx) => {
@@ -111,27 +61,13 @@ function createBot(token, options = {}) {
     );
   });
 
-  bot.action('check_membership', async (ctx) => {
-    await ctx.answerCbQuery();
-    const member = await hasMembership(ctx.from.id);
-    if (member === true) return showMenu(ctx);
-    if (member === null) return ctx.reply(texts.checkError, membershipKeyboard());
-    return ctx.reply(texts.notMember, membershipKeyboard());
-  });
-
   bot.action('show_menu', async (ctx) => {
     await ctx.answerCbQuery();
-    if (await requireMembership(ctx)) await showMenu(ctx);
-  });
-
-  bot.action('show_membership', async (ctx) => {
-    await ctx.answerCbQuery();
-    return showMembership(ctx);
+    await sendVipMessage(ctx, texts.menu, mainMenuKeyboard());
   });
 
   bot.on('text', (ctx) => ctx.reply('🤔 Bu komutu anlayamadım. Yardım için /help, menü için /menu yazabilirsiniz.'));
   bot.catch((error) => console.error('Bot güncelleme hatası:', error));
-
   return { bot, stats };
 }
 
@@ -145,8 +81,7 @@ async function main() {
   const token = process.env.BOT_TOKEN;
   if (!token) throw new Error('BOT_TOKEN ortam değişkeni tanımlanmalıdır.');
   const port = Number(process.env.PORT || 3000);
-  const channelId = process.env.CHANNEL_ID || CHANNEL_USERNAME;
-  const { bot } = createBot(token, { channelId, adminUsername: process.env.ADMIN_USERNAME });
+  const { bot } = createBot(token, { adminUsername: process.env.ADMIN_USERNAME });
   const app = createApp();
   const webhookUrl = process.env.WEBHOOK_URL;
 
@@ -186,4 +121,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp, createBot, isMemberStatus, texts };
+module.exports = { createApp, createBot, sendVipMessage, texts };
