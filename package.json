@@ -1,0 +1,19 @@
+{
+  "name": "anka-sanal-numara-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ANKA SMS sanal numara satış yönlendirme Telegram botu",
+  "main": "index.js",
+  "scripts": {
+    "start": "node -r dotenv/config index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "telegraf": "^4.16.3"
+  }
+}
