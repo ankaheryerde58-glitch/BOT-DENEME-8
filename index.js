@@ -5,7 +5,7 @@ const express = require('express');
 const { Telegraf, Markup } = require('telegraf');
 
 const SITE_URL = 'https://ankasms.site/';
-const CHANNEL_URL = 'https://t.me/SANALNUMARASATISI';
+const CHANNEL_URL = 'https://t.me/+yvZISxFzfp5hY2Zk';
 const ADMIN_URL = 'https://t.me/SONPATRONN';
 const CHANNEL_USERNAME = '@SANALNUMARASATISI';
 
